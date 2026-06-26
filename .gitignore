@@ -1,1 +1,6 @@
 .vscode
+*.o
+server
+client
+archive.zip
+*.out

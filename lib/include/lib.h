@@ -11,22 +11,44 @@
 
 #define MAX_CONNECTIONS 32
 
+/* Buffer sizes */
+#define SEND_BUFFER_SIZE 256
+#define RECV_WINDOW_MAX 128
+
 /* Protocol control block. Used track different parameters about a connection. 
  * Will need to be extenden to solve the homework with other parameters such as
  * last_ack or status depending on how you implement your protocol. */
 struct connection {
-    /* common window for both the sender and receiver. */
-    /* list window: A window representation */
+    /* common */
     int sockfd; /* socket used for this connection */
     int conn_id; /* connection identifier */
     struct sockaddr_in servaddr; /* used to identify the destination */
     pthread_mutex_t con_lock; /* Used for syncronization with the handler thread and read/send calls.*/
 
-    /* TODO. Parameters used only by the sender */
-    int max_window_seq; /* Used to store the max number of packets that can be inflight, since we can
-                           have many more packets in our window */
+    /* ---- Sender fields ---- */
+    int max_window_seq; /* Used to store the max number of packets that can be inflight
+                           updated based on BDP */
+    char send_buf[SEND_BUFFER_SIZE][MAX_DATA_SIZE]; /* payload data per segment */
+    uint16_t send_seg_len[SEND_BUFFER_SIZE]; /* payload length per segment */
+    int send_base;          /* first unacked seq_num */
+    int send_next;          /* next seq_num to assign (filled by send_data) */
+    int send_inflight_max;  /* segments up to here have been transmitted */
+    int recv_window_adv;    /* receiver's advertised window */
 
-    /* TODO. Parameters used only by the client */
+    /* ---- Receiver fields ---- */
+    char recv_seg_buf[RECV_WINDOW_MAX][MAX_DATA_SIZE]; /* buffered out-of-order segments */
+    uint16_t recv_seg_len[RECV_WINDOW_MAX]; /* payload length per slot */
+    int recv_received[RECV_WINDOW_MAX]; /* 1 if segment in slot is received */
+    int recv_base;          /* next expected seq_num */
+    int recv_window_size;   /* max window in segments */
+
+    /* Application receive buffer (circular byte buffer) */
+    char *app_buffer;
+    int app_buf_size;
+    int app_write_pos;
+    int app_read_pos;
+    int app_data_available;
+    int total_buffered;     /* total bytes stored (recv_seg_buf + app_buffer) */
 };
 
 /* ########## API that we expose to the application ########### */
